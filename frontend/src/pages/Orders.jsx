@@ -11,7 +11,7 @@ export default function Orders() {
     <>
       <div className="hero">
         <h1>启停单</h1>
-        <p>对选定舱体开启动或停止。镜像未就绪或配额不足时整笔失败。</p>
+        <p>对选定舱体开启动或停止。镜像未就绪或配额不足时整笔失败。启动完成不因健康灯红被拒；灯红或无灯挂接则挂「健康灯缺口」，缺口账随单定格。</p>
       </div>
       <div className="panel">
         <div className="row-actions">
@@ -27,7 +27,7 @@ export default function Orders() {
       <div className="panel">
         <table>
           <thead>
-            <tr><th>ID</th><th>舱</th><th>动作</th><th>状态</th><th>说明</th><th>时间</th></tr>
+            <tr><th>ID</th><th>舱</th><th>动作</th><th>状态</th><th>说明</th><th>完成时灯</th><th>健康灯缺口</th><th>时间</th></tr>
           </thead>
           <tbody>
             {orders.map((o) => (
@@ -37,6 +37,8 @@ export default function Orders() {
                 <td>{o.action}</td>
                 <td><span className={`tag ${o.status === "已完成" ? "ok" : o.status === "失败" ? "bad" : "warn"}`}>{o.status}</span></td>
                 <td>{o.note}</td>
+                <td>{o.probe_color_at_complete ? <span className={`tag ${o.probe_color_at_complete === "绿" ? "ok" : "bad"}`}>{o.probe_color_at_complete}</span> : "—"}</td>
+                <td>{o.gap ? <span className="tag bad">{o.gap_label || "缺口"}</span> : <span className="tag ok">无</span>}</td>
                 <td>{o.created_at}</td>
               </tr>
             ))}

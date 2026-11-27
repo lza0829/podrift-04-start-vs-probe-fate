@@ -8,12 +8,12 @@ export default function Pods() {
     <>
       <div className="hero">
         <h1>舱体</h1>
-        <p>主舱登记、旁挂 sidecar、运行态与探针旁读。</p>
+        <p>主舱登记、旁挂 sidecar、运行态与探针旁读。运行中却挂健康灯缺口的舱在此显式露出「红灯完成」。</p>
       </div>
       <div className="panel">
         <table>
           <thead>
-            <tr><th>舱</th><th>镜像</th><th>拉取</th><th>运行</th><th>sidecar</th><th>配额</th><th>探针</th></tr>
+            <tr><th>舱</th><th>镜像</th><th>拉取</th><th>运行</th><th>完成结局</th><th>sidecar</th><th>配额</th><th>探针</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -22,6 +22,7 @@ export default function Pods() {
                 <td>{r.image_name}:{r.image_tag}</td>
                 <td>{r.pull_state}</td>
                 <td><span className={`tag ${r.run_state === "运行中" ? "ok" : "warn"}`}>{r.run_state}</span></td>
+                <td>{r.red_completed ? <span className="tag bad">已完成(缺口) {r.red_completed_label}</span> : <span className="tag ok">—</span>}</td>
                 <td>{r.sidecar || "—"}</td>
                 <td>{r.cpu_quota}c / {r.mem_quota_mb}MB</td>
                 <td><span className={`tag ${r.probe_color === "绿" ? "ok" : "bad"}`}>{r.probe_color} · {r.fail_streak}</span></td>

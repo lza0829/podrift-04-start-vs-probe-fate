@@ -24,6 +24,29 @@ def db():
         conn.close()
 
 
+@contextmanager
+def db_immediate():
+    """写锁前置的事务：用于“读探针灯→判定完成→落库”必须原子的场景。
+
+    并发下两笔启停互相翻转时，先拿写锁者完成，后到者在其后的灯色上判定，
+    避免读到半截状态。BEGIN IMMEDIATE 需要连接处于自动提交模式。
+    """
+    conn = connect()
+    conn.isolation_level = None
+    began = False
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        began = True
+        yield conn
+        conn.execute("COMMIT")
+    except Exception:
+        if began:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
@@ -54,6 +77,12 @@ def init_schema(conn: sqlite3.Connection) -> None:
           status TEXT NOT NULL,
           note TEXT,
           created_at TEXT NOT NULL,
+          -- 完成定义：先成并挂缺口账。以下四列在“完成”那一刻定格，之后不可改写，
+          -- 因此即使健康灯事后翻转，完成结局仍可重放。
+          probe_color_at_complete TEXT,
+          gap INTEGER NOT NULL DEFAULT 0,
+          gap_reason TEXT NOT NULL DEFAULT '',
+          completed_at TEXT,
           FOREIGN KEY(pod_id) REFERENCES pods(id)
         );
         CREATE TABLE IF NOT EXISTS probes (
@@ -89,3 +118,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+    # 存量库迁移：CREATE TABLE IF NOT EXISTS 不会给旧表补列，逐列幂等补齐。
+    existing = {r["name"] for r in conn.execute("PRAGMA table_info(start_orders)").fetchall()}
+    migrations = [
+        ("probe_color_at_complete", "TEXT"),
+        ("gap", "INTEGER NOT NULL DEFAULT 0"),
+        ("gap_reason", "TEXT NOT NULL DEFAULT ''"),
+        ("completed_at", "TEXT"),
+    ]
+    for col, ddl in migrations:
+        if col not in existing:
+            conn.execute(f"ALTER TABLE start_orders ADD COLUMN {col} {ddl}")
+    conn.commit()
